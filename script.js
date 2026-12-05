@@ -15,9 +15,9 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLamb
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
-// Загрузка модели
+// Загрузка модели бабуина (теперь scene.gltf)
 const loader = new THREE.GLTFLoader();
-loader.load('./baboon.glb', function (gltf) {
+loader.load('./scene.gltf', function (gltf) {
     const monster = gltf.scene;
     monster.position.set(0, 0, -5);
     monster.scale.set(2, 2, 2);
