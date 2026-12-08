@@ -58,14 +58,12 @@ let isGrounded = true;
 const gravity = -0.015;
 let monsterSpeed = 0.08;
 
-// Состояние рук
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
 let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
-// Камера телефона
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -119,16 +117,14 @@ window.addEventListener('deviceorientation', (event) => {
     }
 }, true);
 
-// Респавн по тапу
-document.addEventListener('touchstart', () => {
-    if (!leftArmAttached && !rightArmAttached) {
-        location.reload();
-    }
+// Кнопка респавна
+const respawnBtn = document.getElementById('respawn-btn');
+respawnBtn.addEventListener('click', () => {
+    location.reload();
 });
 
-// Звук отрывания (синтез через AudioContext)
+// Звук
 let audioCtx = null;
-
 function playTearSound() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -168,7 +164,6 @@ function animate() {
         isGrounded = true;
     }
 
-    // Камера
     const camOffset = new THREE.Vector3(0, 1.5, 5);
     const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), currentRotation);
     camera.position.copy(player.position).add(camPos);
@@ -180,7 +175,6 @@ function animate() {
     
     camera.lookAt(player.position);
 
-    // Бабуин
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? monsterSpeed : 0.02;
@@ -194,18 +188,20 @@ function animate() {
                 leftArmAttached = false;
                 scene.attach(leftArm); 
                 tornLimbs.push({ mesh: leftArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
-                playTearSound(); // Звук отрыва
+                playTearSound();
             } 
             else if (rightArmAttached) {
                 rightArmAttached = false;
                 scene.attach(rightArm);
                 tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
-                playTearSound(); // Звук отрыва
+                playTearSound();
+                
+                // Показываем кнопку респавна, когда обе руки оторваны
+                respawnBtn.style.display = 'block'; 
             }
         }
     }
 
-    // Физика оторванных рук
     for (let i = tornLimbs.length - 1; i >= 0; i--) {
         let limb = tornLimbs[i];
         limb.vel.y += gravity;
