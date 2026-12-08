@@ -18,12 +18,11 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок (группа для поворота)
+// Игрок
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
 
-// Кузов игрока
 const playerBody = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1.5, 1),
     new THREE.MeshLambertMaterial({ color: 0x8B4513 })
@@ -50,14 +49,9 @@ let velocityY = 0;
 let isGrounded = true;
 const gravity = -0.015;
 
-// Поворот камеры
-let playerRotation = 0;
-
-// Руки
+// Переменные для рук (прыжки)
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
-let leftHandPrevX = 0;
-let rightHandPrevX = 0;
 
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
@@ -73,45 +67,25 @@ hands.setOptions({
 
 hands.onResults((results) => {
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-        
         results.multiHandLandmarks.forEach((landmarks, index) => {
             const wrist = landmarks[0];
             let handY = wrist.y;
-            let handX = wrist.x;
 
-            // Левая рука
+            // Прыжок от левой руки
             if (index === 0) {
-                let movementY = handY - leftHandPrevY;
-                let movementX = handX - leftHandPrevX;
-                
-                if (movementY > 0.05 && isGrounded) { // Прыжок
+                if (handY - leftHandPrevY > 0.05 && isGrounded) {
                     velocityY = 0.35;
                     isGrounded = false;
                 }
-                // Поворот камеры влево-вправо
-                if (Math.abs(movementX) > 0.03) {
-                    playerRotation -= movementX * 0.1; 
-                }
-                
                 leftHandPrevY = handY;
-                leftHandPrevX = handX;
             }
-            // Правая рука
+            // Прыжок от правой руки
             else if (index === 1) {
-                let movementY = handY - rightHandPrevY;
-                let movementX = handX - rightHandPrevX;
-                
-                if (movementY > 0.05 && isGrounded) { // Прыжок
+                if (handY - rightHandPrevY > 0.05 && isGrounded) {
                     velocityY = 0.35;
                     isGrounded = false;
                 }
-                // Поворот камеры влево-вправо
-                if (Math.abs(movementX) > 0.03) {
-                    playerRotation -= movementX * 0.1; 
-                }
-                
                 rightHandPrevY = handY;
-                rightHandPrevX = handX;
             }
         });
     }
@@ -126,11 +100,29 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
+// --- Управление поворотом через гироскоп телефона ---
+let targetRotation = 0;
+let currentRotation = 0;
+
+window.addEventListener('deviceorientation', (event) => {
+    // event.alpha — это поворот телефона вокруг вертикальной оси (компас)
+    // Берем значение и преобразуем в радианы
+    if (event.alpha !== null) {
+        targetRotation = -event.alpha * (Math.PI / 180);
+    }
+}, true);
+
 // Игровой цикл
 function animate() {
     requestAnimationFrame(animate);
     
-    // Применяем физику прыжка
+    // Плавный поворот камеры к целевому углу
+    currentRotation += (targetRotation - currentRotation) * 0.1; 
+
+    // Применяем поворот к игроку
+    player.rotation.y = currentRotation;
+
+    // Физика
     velocityY += gravity;
     player.position.y += velocityY;
 
@@ -140,12 +132,9 @@ function animate() {
         isGrounded = true;
     }
 
-    // Применяем поворот к игроку
-    player.rotation.y = playerRotation;
-
-    // Камера (следует за игроком на расстоянии и сзади)
+    // Камера сзади игрока
     const camOffset = new THREE.Vector3(0, 1.5, 5);
-    const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), playerRotation);
+    const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), currentRotation);
     camera.position.copy(player.position).add(camPos);
     camera.lookAt(player.position);
 
