@@ -18,13 +18,17 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок
-const player = new THREE.Mesh(
+// Игрок (группа для поворота)
+const player = new THREE.Group();
+player.position.y = 0.75;
+scene.add(player);
+
+// Кузов игрока
+const playerBody = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1.5, 1),
     new THREE.MeshLambertMaterial({ color: 0x8B4513 })
 );
-player.position.y = 0.75;
-scene.add(player);
+player.add(playerBody);
 
 // Загрузка бабуина
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
@@ -46,9 +50,14 @@ let velocityY = 0;
 let isGrounded = true;
 const gravity = -0.015;
 
-// Две руки
+// Поворот камеры
+let playerRotation = 0;
+
+// Руки
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
+let leftHandPrevX = 0;
+let rightHandPrevX = 0;
 
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
@@ -56,7 +65,7 @@ const hands = new Hands({locateFile: (file) => {
 }});
 
 hands.setOptions({
-    maxNumHands: 2, // Отслеживаем две руки
+    maxNumHands: 2,
     modelComplexity: 0,
     minDetectionConfidence: 0.5,
     minTrackingConfidence: 0.5
@@ -68,24 +77,41 @@ hands.onResults((results) => {
         results.multiHandLandmarks.forEach((landmarks, index) => {
             const wrist = landmarks[0];
             let handY = wrist.y;
+            let handX = wrist.x;
 
             // Левая рука
             if (index === 0) {
-                let movement = handY - leftHandPrevY;
-                if (movement > 0.05 && isGrounded) {
+                let movementY = handY - leftHandPrevY;
+                let movementX = handX - leftHandPrevX;
+                
+                if (movementY > 0.05 && isGrounded) { // Прыжок
                     velocityY = 0.35;
                     isGrounded = false;
                 }
+                // Поворот камеры влево-вправо
+                if (Math.abs(movementX) > 0.03) {
+                    playerRotation -= movementX * 0.1; 
+                }
+                
                 leftHandPrevY = handY;
+                leftHandPrevX = handX;
             }
             // Правая рука
             else if (index === 1) {
-                let movement = handY - rightHandPrevY;
-                if (movement > 0.05 && isGrounded) {
+                let movementY = handY - rightHandPrevY;
+                let movementX = handX - rightHandPrevX;
+                
+                if (movementY > 0.05 && isGrounded) { // Прыжок
                     velocityY = 0.35;
                     isGrounded = false;
                 }
+                // Поворот камеры влево-вправо
+                if (Math.abs(movementX) > 0.03) {
+                    playerRotation -= movementX * 0.1; 
+                }
+                
                 rightHandPrevY = handY;
+                rightHandPrevX = handX;
             }
         });
     }
@@ -104,6 +130,7 @@ cameraUtils.start();
 function animate() {
     requestAnimationFrame(animate);
     
+    // Применяем физику прыжка
     velocityY += gravity;
     player.position.y += velocityY;
 
@@ -113,9 +140,16 @@ function animate() {
         isGrounded = true;
     }
 
-    camera.position.set(player.position.x, player.position.y + 0.5, player.position.z + 5);
-    camera.lookAt(player.position.x, player.position.y + 0.5, player.position.z - 10);
+    // Применяем поворот к игроку
+    player.rotation.y = playerRotation;
 
+    // Камера (следует за игроком на расстоянии и сзади)
+    const camOffset = new THREE.Vector3(0, 1.5, 5);
+    const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), playerRotation);
+    camera.position.copy(player.position).add(camPos);
+    camera.lookAt(player.position);
+
+    // Погоня бабуина
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? 0.08 : 0.02;
