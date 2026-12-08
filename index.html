@@ -7,9 +7,8 @@
         #game { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
         #video { display: none; }
         
-        /* Кнопка респавна */
+        /* Кнопка респавна (всегда на экране) */
         #respawn-btn {
-            display: none; /* Скрыта по умолчанию */
             position: absolute;
             bottom: 20px;
             left: 50%;
@@ -22,12 +21,18 @@
             border: none;
             border-radius: 10px;
             z-index: 100;
-            cursor: pointer;
             box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            
+            /* По умолчанию кнопка неактивна и прозрачна */
+            opacity: 0.3;
+            pointer-events: none; 
         }
         
-        #respawn-btn:active {
-            background-color: #c0392b;
+        /* Класс для активации кнопки */
+        #respawn-btn.active {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
         }
     </style>
 </head>
