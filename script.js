@@ -6,24 +6,29 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
+// Освещение
 const light = new THREE.DirectionalLight(0xffffff, 1);
 light.position.set(5, 10, 5);
 scene.add(light);
 scene.add(new THREE.AmbientLight(0x404040));
 
+// Пол и сетка
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
+// Игрок (Группа)
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
 
+// Старое тело (куб), которое мы скроем при загрузке модели
 const bodyMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
 const playerBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), bodyMat);
 player.add(playerBody);
 
+// Руки (они остаются в группе игрока для механики отрывания)
 const armGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
 const leftArm = new THREE.Mesh(armGeo, bodyMat);
 leftArm.position.set(-0.65, 0.75, 0);
@@ -33,31 +38,53 @@ const rightArm = new THREE.Mesh(armGeo, bodyMat);
 rightArm.position.set(0.65, 0.75, 0);
 player.add(rightArm);
 
+// Путь к файлам
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
-const modelPath = basePath + '/scene.gltf';
-let monster = null;
-
 const loader = new THREE.GLTFLoader();
-loader.load(modelPath, function (gltf) {
+
+// 1. Загрузка бабуина (Монстр)
+let monster = null;
+const monsterPath = basePath + '/scene.gltf';
+loader.load(monsterPath, function (gltf) {
     monster = gltf.scene;
     monster.position.set(0, 0, -10);
     monster.scale.set(2, 2, 2);
     scene.add(monster);
 }, undefined, function (error) {
-    console.error('Ошибка загрузки:', error);
+    console.error('Ошибка загрузки бабуина:', error);
 });
 
+// 2. Загрузка обезьяны (Игрок)
+const gorillaPath = basePath + '/gorilla.gltf';
+loader.load(gorillaPath, function (gltf) {
+    // Скрываем старый куб-тело
+    player.remove(playerBody);
+    
+    // Добавляем модель гориллы
+    const gorillaModel = gltf.scene;
+    gorillaModel.scale.set(1.5, 1.5, 1.5);
+    gorillaModel.position.set(0, -0.75, 0); // Опускаем модель, чтобы она стояла на ногах
+    player.add(gorillaModel);
+    
+    console.log("Обезьяна успешно загружена!");
+}, undefined, function (error) {
+    console.error('Ошибка загрузки обезьяны:', error);
+});
+
+// Физика
 let velocityY = 0;
 let isGrounded = true;
 const gravity = -0.015;
 let monsterSpeed = 0.08;
 
+// Состояние рук
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
 let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
+// Камера телефона (MediaPipe)
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -101,6 +128,7 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
+// Гироскоп (Поворот)
 let targetRotation = 0;
 let currentRotation = 0;
 
@@ -110,11 +138,13 @@ window.addEventListener('deviceorientation', (event) => {
     }
 }, true);
 
+// Кнопка респавна
 const respawnBtn = document.getElementById('respawn-btn');
 respawnBtn.addEventListener('click', () => {
     location.reload();
 });
 
+// Звук отрывания
 let audioCtx = null;
 function playTearSound() {
     if (!audioCtx) {
@@ -139,6 +169,7 @@ function playTearSound() {
     osc.stop(audioCtx.currentTime + 0.3);
 }
 
+// Игровой цикл
 function animate() {
     requestAnimationFrame(animate);
     
@@ -165,6 +196,7 @@ function animate() {
     
     camera.lookAt(player.position);
 
+    // Логика бабуина
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? monsterSpeed : 0.02;
@@ -186,7 +218,6 @@ function animate() {
                 tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
                 
-                // АКТИВИРУЕМ КНОПКУ
                 respawnBtn.classList.add('active');
             }
         }
