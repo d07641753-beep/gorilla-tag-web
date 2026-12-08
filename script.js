@@ -12,13 +12,13 @@ light.position.set(5, 10, 5);
 scene.add(light);
 scene.add(new THREE.AmbientLight(0x404040));
 
-// Пол и сетка
+// Пол
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок (Группа для тела и рук)
+// Игрок
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
@@ -58,16 +58,14 @@ let isGrounded = true;
 const gravity = -0.015;
 let monsterSpeed = 0.08;
 
-// Переменные для рук
+// Состояние рук
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
-
-// Состояние рук
 let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
-// Камера и камера телефона
+// Камера телефона
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -111,7 +109,7 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
-// Гироскоп (поворот камеры)
+// Гироскоп
 let targetRotation = 0;
 let currentRotation = 0;
 
@@ -121,22 +119,46 @@ window.addEventListener('deviceorientation', (event) => {
     }
 }, true);
 
-// Тап по экрану для респавна
+// Респавн по тапу
 document.addEventListener('touchstart', () => {
     if (!leftArmAttached && !rightArmAttached) {
         location.reload();
     }
 });
 
+// Звук отрывания (синтез через AudioContext)
+let audioCtx = null;
+
+function playTearSound() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3);
+
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+}
+
 // Игровой цикл
 function animate() {
     requestAnimationFrame(animate);
     
-    // Поворот
     currentRotation += (targetRotation - currentRotation) * 0.1; 
     player.rotation.y = currentRotation;
 
-    // Физика игрока
     velocityY += gravity;
     player.position.y += velocityY;
 
@@ -151,7 +173,6 @@ function animate() {
     const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), currentRotation);
     camera.position.copy(player.position).add(camPos);
     
-    // Тряска при ударе
     if (monster && player.position.distanceTo(monster.position) < 3.5) {
         camera.position.x += (Math.random() - 0.5) * 0.2;
         camera.position.y += (Math.random() - 0.5) * 0.2;
@@ -159,7 +180,7 @@ function animate() {
     
     camera.lookAt(player.position);
 
-    // Логика бабуина
+    // Бабуин
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? monsterSpeed : 0.02;
@@ -168,23 +189,18 @@ function animate() {
         monster.position.z += dir.z * speed;
         monster.lookAt(player.position.x, monster.position.y, player.position.z);
         
-        // Отрывание рук (если близко)
         if (dist < 3.5) {
             if (leftArmAttached) {
                 leftArmAttached = false;
                 scene.attach(leftArm); 
-                tornLimbs.push({ 
-                    mesh: leftArm, 
-                    vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) 
-                });
+                tornLimbs.push({ mesh: leftArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
+                playTearSound(); // Звук отрыва
             } 
             else if (rightArmAttached) {
                 rightArmAttached = false;
                 scene.attach(rightArm);
-                tornLimbs.push({ 
-                    mesh: rightArm, 
-                    vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) 
-                });
+                tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
+                playTearSound(); // Звук отрыва
             }
         }
     }
