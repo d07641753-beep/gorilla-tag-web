@@ -12,23 +12,22 @@ light.position.set(5, 10, 5);
 scene.add(light);
 scene.add(new THREE.AmbientLight(0x404040));
 
-// Пол
+// Пол и сетка
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок (Группа)
+// Игрок (Группа для тела и рук)
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
 
-// Тело игрока
 const bodyMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
 const playerBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), bodyMat);
 player.add(playerBody);
 
-// Левая и правая рука
+// Руки
 const armGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
 const leftArm = new THREE.Mesh(armGeo, bodyMat);
 leftArm.position.set(-0.65, 0.75, 0);
@@ -59,15 +58,16 @@ let isGrounded = true;
 const gravity = -0.015;
 let monsterSpeed = 0.08;
 
-// Руки
+// Переменные для рук
 let leftHandPrevY = 0;
 let rightHandPrevY = 0;
 
-// Оторванные руки
+// Состояние рук
 let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
+// Камера и камера телефона
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -86,13 +86,13 @@ hands.onResults((results) => {
             const wrist = landmarks[0];
             let handY = wrist.y;
 
-            if (index === 0) { // Левая
+            if (index === 0) { 
                 if (handY - leftHandPrevY > 0.05 && isGrounded) {
                     velocityY = 0.35;
                     isGrounded = false;
                 }
                 leftHandPrevY = handY;
-            } else if (index === 1) { // Правая
+            } else if (index === 1) { 
                 if (handY - rightHandPrevY > 0.05 && isGrounded) {
                     velocityY = 0.35;
                     isGrounded = false;
@@ -111,7 +111,7 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
-// Гироскоп
+// Гироскоп (поворот камеры)
 let targetRotation = 0;
 let currentRotation = 0;
 
@@ -121,7 +121,7 @@ window.addEventListener('deviceorientation', (event) => {
     }
 }, true);
 
-// Обработка касания (тап по экрану — респавн)
+// Тап по экрану для респавна
 document.addEventListener('touchstart', () => {
     if (!leftArmAttached && !rightArmAttached) {
         location.reload();
@@ -132,9 +132,11 @@ document.addEventListener('touchstart', () => {
 function animate() {
     requestAnimationFrame(animate);
     
+    // Поворот
     currentRotation += (targetRotation - currentRotation) * 0.1; 
     player.rotation.y = currentRotation;
 
+    // Физика игрока
     velocityY += gravity;
     player.position.y += velocityY;
 
@@ -149,15 +151,15 @@ function animate() {
     const camPos = camOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), currentRotation);
     camera.position.copy(player.position).add(camPos);
     
-    // Тряска камеры при ударе
-    if (monster && player.position.distanceTo(monster.position) < 1.5) {
+    // Тряска при ударе
+    if (monster && player.position.distanceTo(monster.position) < 3.5) {
         camera.position.x += (Math.random() - 0.5) * 0.2;
         camera.position.y += (Math.random() - 0.5) * 0.2;
     }
     
     camera.lookAt(player.position);
 
-    // Погоня бабуина
+    // Логика бабуина
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? monsterSpeed : 0.02;
@@ -166,18 +168,16 @@ function animate() {
         monster.position.z += dir.z * speed;
         monster.lookAt(player.position.x, monster.position.y, player.position.z);
         
-        // Отрывание рук
-        if (dist < 1.5) {
-            // Если левая рука еще на месте
+        // Отрывание рук (если близко)
+        if (dist < 3.5) {
             if (leftArmAttached) {
                 leftArmAttached = false;
-                scene.attach(leftArm); // Отделяем от игрока
+                scene.attach(leftArm); 
                 tornLimbs.push({ 
                     mesh: leftArm, 
                     vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) 
                 });
             } 
-            // Если левая уже оторвана — отрываем правую
             else if (rightArmAttached) {
                 rightArmAttached = false;
                 scene.attach(rightArm);
