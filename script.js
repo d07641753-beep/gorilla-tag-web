@@ -6,11 +6,17 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
-// Освещение
-const light = new THREE.DirectionalLight(0xffffff, 1);
-light.position.set(5, 10, 5);
-scene.add(light);
-scene.add(new THREE.AmbientLight(0x404040));
+// --- УСИЛЕННОЕ ОСВЕЩЕНИЕ ---
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.5); // Яркий общий свет
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2); // Направленный свет
+dirLight.position.set(10, 20, 10);
+scene.add(dirLight);
+
+const backLight = new THREE.DirectionalLight(0xffffff, 1); // Подсветка сзади
+backLight.position.set(-10, 10, -10);
+scene.add(backLight);
 
 // Пол и сетка
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
@@ -18,55 +24,70 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок (Группа)
+// Игрок
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
 
-// Старое тело (куб), которое мы скроем при загрузке модели
+// Старое тело (скрываем)
 const bodyMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
 const playerBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), bodyMat);
 player.add(playerBody);
 
-// Руки (они остаются в группе игрока для механики отрывания)
+// Руки (скрываем их визуал, чтобы не было оранжевых кубиков, но оставляем для физики)
 const armGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
 const leftArm = new THREE.Mesh(armGeo, bodyMat);
 leftArm.position.set(-0.65, 0.75, 0);
+leftArm.visible = false; // Скрываем куб-руку
 player.add(leftArm);
 
 const rightArm = new THREE.Mesh(armGeo, bodyMat);
 rightArm.position.set(0.65, 0.75, 0);
+rightArm.visible = false; // Скрываем куб-руку
 player.add(rightArm);
 
-// Путь к файлам
+// Пути к файлам
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
 const loader = new THREE.GLTFLoader();
 
-// 1. Загрузка бабуина (Монстр)
+// 1. Бабуин
 let monster = null;
 const monsterPath = basePath + '/scene.gltf';
 loader.load(monsterPath, function (gltf) {
     monster = gltf.scene;
     monster.position.set(0, 0, -10);
     monster.scale.set(2, 2, 2);
+    
+    // Принудительно применяем текстуры (если они не подгрузились)
+    monster.traverse((child) => {
+        if (child.isMesh) {
+            child.material.needsUpdate = true;
+        }
+    });
+    
     scene.add(monster);
 }, undefined, function (error) {
     console.error('Ошибка загрузки бабуина:', error);
 });
 
-// 2. Загрузка обезьяны (Игрок)
+// 2. Обезьяна (Игрок)
 const gorillaPath = basePath + '/gorilla.gltf';
 loader.load(gorillaPath, function (gltf) {
-    // Скрываем старый куб-тело
-    player.remove(playerBody);
+    player.remove(playerBody); // Удаляем старый куб
     
-    // Добавляем модель гориллы
     const gorillaModel = gltf.scene;
     gorillaModel.scale.set(1.5, 1.5, 1.5);
-    gorillaModel.position.set(0, -0.75, 0); // Опускаем модель, чтобы она стояла на ногах
-    player.add(gorillaModel);
+    gorillaModel.position.set(0, -0.75, 0); 
     
-    console.log("Обезьяна успешно загружена!");
+    // Принудительно применяем текстуры
+    gorillaModel.traverse((child) => {
+        if (child.isMesh) {
+            child.material.needsUpdate = true;
+        }
+    });
+
+    player.add(gorillaModel);
+    console.log("Обезьяна загружена!");
 }, undefined, function (error) {
     console.error('Ошибка загрузки обезьяны:', error);
 });
@@ -84,7 +105,7 @@ let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
-// Камера телефона (MediaPipe)
+// Камера телефона
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
@@ -128,7 +149,7 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
-// Гироскоп (Поворот)
+// Гироскоп
 let targetRotation = 0;
 let currentRotation = 0;
 
@@ -144,7 +165,7 @@ respawnBtn.addEventListener('click', () => {
     location.reload();
 });
 
-// Звук отрывания
+// Звук
 let audioCtx = null;
 function playTearSound() {
     if (!audioCtx) {
@@ -196,7 +217,6 @@ function animate() {
     
     camera.lookAt(player.position);
 
-    // Логика бабуина
     if (monster) {
         let dist = player.position.distanceTo(monster.position);
         let speed = dist < 10 ? monsterSpeed : 0.02;
@@ -208,12 +228,15 @@ function animate() {
         if (dist < 3.5) {
             if (leftArmAttached) {
                 leftArmAttached = false;
+                // Оторванную руку делаем видимой, чтобы она упала
+                leftArm.visible = true;
                 scene.attach(leftArm); 
                 tornLimbs.push({ mesh: leftArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
             } 
             else if (rightArmAttached) {
                 rightArmAttached = false;
+                rightArm.visible = true;
                 scene.attach(rightArm);
                 tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
