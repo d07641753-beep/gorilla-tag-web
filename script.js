@@ -6,20 +6,20 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
-// Освещение (яркое, чтобы модель не была черной)
+// Освещение
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.5); 
 scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.5); 
 dirLight.position.set(10, 20, 10);
 scene.add(dirLight);
 
-// Пол и сетка
+// Пол
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок
+// Игрок (Куб)
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
@@ -32,20 +32,17 @@ player.add(playerBody);
 const armGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
 const leftArm = new THREE.Mesh(armGeo, bodyMat);
 leftArm.position.set(-0.65, 0.75, 0);
-leftArm.visible = false;
 player.add(leftArm);
 
 const rightArm = new THREE.Mesh(armGeo, bodyMat);
 rightArm.position.set(0.65, 0.75, 0);
-rightArm.visible = false;
 player.add(rightArm);
 
+// Бабуин
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
 const loader = new THREE.GLTFLoader();
-const textureLoader = new THREE.TextureLoader();
-
-// 1. Бабуин
 let monster = null;
+
 loader.load(basePath + '/scene.gltf', function (gltf) {
     monster = gltf.scene;
     monster.position.set(0, 0, -10);
@@ -53,30 +50,6 @@ loader.load(basePath + '/scene.gltf', function (gltf) {
     scene.add(monster);
 }, undefined, function (error) {
     console.error('Ошибка бабуина:', error);
-});
-
-// 2. Обезьяна (Игрок) с прямыми ссылками на текстуры
-loader.load(basePath + '/gorilla.gltf', function (gltf) {
-    player.remove(playerBody); 
-    
-    const gorillaModel = gltf.scene;
-    gorillaModel.scale.set(1.5, 1.5, 1.5);
-    gorillaModel.position.set(0, -0.75, 0); 
-
-    // ПРЯМЫЕ ССЫЛКИ НА ТВОИ ТЕКСТУРЫ НА GITHUB
-    const bodyTexture = textureLoader.load('https://d07641753-beep.github.io/gorilla-tag-web/textures/Gilla_Body_baseColor.png');
-    const eyeTexture = textureLoader.load('https://d07641753-beep.github.io/gorilla-tag-web/textures/Gilla_Eye_baseColor.png');
-
-    gorillaModel.traverse((child) => {
-        if (child.isMesh) {
-            child.material.map = child.material.name === 'Eye' ? eyeTexture : bodyTexture;
-            child.material.needsUpdate = true;
-        }
-    });
-
-    player.add(gorillaModel);
-}, undefined, function (error) {
-    console.error('Ошибка обезьяны:', error);
 });
 
 // Физика
@@ -182,14 +155,12 @@ function animate() {
         if (dist < 3.5) {
             if (leftArmAttached) {
                 leftArmAttached = false;
-                leftArm.visible = true;
                 scene.attach(leftArm); 
                 tornLimbs.push({ mesh: leftArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
             } 
             else if (rightArmAttached) {
                 rightArmAttached = false;
-                rightArm.visible = true;
                 scene.attach(rightArm);
                 tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
