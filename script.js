@@ -6,19 +6,16 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
-// Освещение
 const light = new THREE.DirectionalLight(0xffffff, 1);
 light.position.set(5, 10, 5);
 scene.add(light);
 scene.add(new THREE.AmbientLight(0x404040));
 
-// Пол
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 scene.add(new THREE.GridHelper(50, 50, 0x000000, 0x000000));
 
-// Игрок
 const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
@@ -27,7 +24,6 @@ const bodyMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
 const playerBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), bodyMat);
 player.add(playerBody);
 
-// Руки
 const armGeo = new THREE.BoxGeometry(0.3, 1, 0.3);
 const leftArm = new THREE.Mesh(armGeo, bodyMat);
 leftArm.position.set(-0.65, 0.75, 0);
@@ -37,7 +33,6 @@ const rightArm = new THREE.Mesh(armGeo, bodyMat);
 rightArm.position.set(0.65, 0.75, 0);
 player.add(rightArm);
 
-// Загрузка бабуина
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
 const modelPath = basePath + '/scene.gltf';
 let monster = null;
@@ -52,7 +47,6 @@ loader.load(modelPath, function (gltf) {
     console.error('Ошибка загрузки:', error);
 });
 
-// Физика
 let velocityY = 0;
 let isGrounded = true;
 const gravity = -0.015;
@@ -107,7 +101,6 @@ const cameraUtils = new Camera(videoElement, {
 });
 cameraUtils.start();
 
-// Гироскоп
 let targetRotation = 0;
 let currentRotation = 0;
 
@@ -117,13 +110,11 @@ window.addEventListener('deviceorientation', (event) => {
     }
 }, true);
 
-// Кнопка респавна
 const respawnBtn = document.getElementById('respawn-btn');
 respawnBtn.addEventListener('click', () => {
     location.reload();
 });
 
-// Звук
 let audioCtx = null;
 function playTearSound() {
     if (!audioCtx) {
@@ -148,7 +139,6 @@ function playTearSound() {
     osc.stop(audioCtx.currentTime + 0.3);
 }
 
-// Игровой цикл
 function animate() {
     requestAnimationFrame(animate);
     
@@ -196,8 +186,8 @@ function animate() {
                 tornLimbs.push({ mesh: rightArm, vel: new THREE.Vector3((Math.random()-0.5)*0.3, 0.3, (Math.random()-0.5)*0.3) });
                 playTearSound();
                 
-                // Показываем кнопку респавна, когда обе руки оторваны
-                respawnBtn.style.display = 'block'; 
+                // АКТИВИРУЕМ КНОПКУ
+                respawnBtn.classList.add('active');
             }
         }
     }
