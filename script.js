@@ -6,14 +6,14 @@ const renderer = new THREE.WebGLRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
-// Освещение
+// Освещение (яркое, чтобы модель не была черной)
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.5); 
 scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xffffff, 1.5); 
 dirLight.position.set(10, 20, 10);
 scene.add(dirLight);
 
-// Пол
+// Пол и сетка
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -24,7 +24,6 @@ const player = new THREE.Group();
 player.position.y = 0.75;
 scene.add(player);
 
-// Временное тело (скроем)
 const bodyMat = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
 const playerBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), bodyMat);
 player.add(playerBody);
@@ -41,7 +40,6 @@ rightArm.position.set(0.65, 0.75, 0);
 rightArm.visible = false;
 player.add(rightArm);
 
-// Пути
 const basePath = window.location.href.replace('index.html', '').replace(/\/$/, '');
 const loader = new THREE.GLTFLoader();
 const textureLoader = new THREE.TextureLoader();
@@ -57,27 +55,26 @@ loader.load(basePath + '/scene.gltf', function (gltf) {
     console.error('Ошибка бабуина:', error);
 });
 
-// 2. Обезьяна (Игрок) с принудительными текстурами
+// 2. Обезьяна (Игрок) с прямыми ссылками на текстуры
 loader.load(basePath + '/gorilla.gltf', function (gltf) {
     player.remove(playerBody); 
+    
     const gorillaModel = gltf.scene;
     gorillaModel.scale.set(1.5, 1.5, 1.5);
     gorillaModel.position.set(0, -0.75, 0); 
 
-    // Принудительно загружаем текстуры по прямым ссылкам
-    const bodyTexture = textureLoader.load(basePath + '/textures/Gilla_Body_baseColor.png');
-    const eyeTexture = textureLoader.load(basePath + '/textures/Gilla_Eye_baseColor.png');
+    // ПРЯМЫЕ ССЫЛКИ НА ТВОИ ТЕКСТУРЫ НА GITHUB
+    const bodyTexture = textureLoader.load('https://d07641753-beep.github.io/gorilla-tag-web/textures/Gilla_Body_baseColor.png');
+    const eyeTexture = textureLoader.load('https://d07641753-beep.github.io/gorilla-tag-web/textures/Gilla_Eye_baseColor.png');
 
     gorillaModel.traverse((child) => {
         if (child.isMesh) {
-            // Применяем текстуру ко всем частям модели
             child.material.map = child.material.name === 'Eye' ? eyeTexture : bodyTexture;
             child.material.needsUpdate = true;
         }
     });
 
     player.add(gorillaModel);
-    console.log("Обезьяна с текстурами загружена!");
 }, undefined, function (error) {
     console.error('Ошибка обезьяны:', error);
 });
@@ -95,7 +92,7 @@ let leftArmAttached = true;
 let rightArmAttached = true;
 const tornLimbs = [];
 
-// Камера
+// Камера телефона
 const videoElement = document.getElementById('video');
 const hands = new Hands({locateFile: (file) => {
     return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
