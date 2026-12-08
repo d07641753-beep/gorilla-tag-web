@@ -4,28 +4,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <style>
         body { margin: 0; overflow: hidden; background-color: #000; }
-        #game { 
-            width: 100vh; 
-            height: 100vw; 
-            position: absolute; 
-            top: 50%; 
-            left: 50%; 
-            transform: translate(-50%, -50%) rotate(90deg); 
-            transform-origin: center; 
-        }
+        #game { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
         #video { display: none; }
+        
+        /* Кнопка респавна */
+        #respawn-btn {
+            display: none; /* Скрыта по умолчанию */
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background-color: #e74c3c;
+            border: none;
+            border-radius: 10px;
+            z-index: 100;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        #respawn-btn:active {
+            background-color: #c0392b;
+        }
     </style>
 </head>
 <body>
     <div id="game"></div>
     <video id="video" autoplay playsinline></video>
+    
+    <!-- Кнопка перезапуска -->
+    <button id="respawn-btn">🔄 Начать заново</button>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-    
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-
     <script src="script.js"></script>
 </body>
 </html>
